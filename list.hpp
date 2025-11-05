@@ -476,24 +476,31 @@ public:
     void sort() {
         if (size() <= 1) return;
 
-        // Convert to array for sorting
-        T **arr = new T*[size()];
+        // Create array of node pointers
+        node **arr = new node*[size()];
         int idx = 0;
         for (iterator it = begin(); it != end(); ++it) {
-            arr[idx++] = it.current->data;
+            arr[idx++] = it.current;
         }
 
         // Sort using sjtu::sort
-        sjtu::sort<T*>(arr, arr + size(), [](const T *a, const T *b) {
-            return *a < *b;
+        sjtu::sort<node*>(arr, arr + size(), [](const node *a, const node *b) {
+            return *(a->data) < *(b->data);
         });
 
-        // Update the linked list
-        node *current = head;
+        // Rebuild the linked list with sorted nodes
         for (size_t i = 0; i < size(); i++) {
-            current->data = arr[i];
-            current = current->next;
+            if (i == 0) {
+                arr[i]->prev = nullptr;
+                head = arr[i];
+            } else {
+                arr[i]->prev = arr[i-1];
+                arr[i-1]->next = arr[i];
+            }
         }
+
+        arr[size()-1]->next = tail;
+        tail->prev = arr[size()-1];
 
         delete[] arr;
     }
@@ -525,7 +532,9 @@ public:
                 } else {
                     other.head = node_to_move->next;
                 }
-                node_to_move->next->prev = node_to_move->prev;
+                if (node_to_move->next) {
+                    node_to_move->next->prev = node_to_move->prev;
+                }
 
                 // Insert into this list
                 node_to_move->prev = this_node->prev;
@@ -544,9 +553,11 @@ public:
         }
 
         // Attach remaining elements from other list
-        if (other_node != other.tail) {
+        if (other_node != other.tail && other_node != nullptr) {
             other.head = other_node;
-            other.tail->prev->next = tail;
+            if (other.tail->prev) {
+                other.tail->prev->next = tail;
+            }
 
             if (tail->prev) {
                 tail->prev->next = other.head;
@@ -569,14 +580,17 @@ public:
      * no elements are copied or moved
      */
     void reverse() {
+        if (size() <= 1) return;
+
         node *current = head;
-        while (current != nullptr) {
+        while (current != tail) {
             node *temp = current->prev;
             current->prev = current->next;
             current->next = temp;
-            current = current->prev;
+            current = current->prev;  // Move to what was originally next
         }
 
+        // Swap head and tail->prev
         node *temp = head;
         head = tail->prev;
         tail->prev = temp;
